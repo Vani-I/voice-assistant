@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voice Doubt Solver AI</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-grad-1: #0f172a;
+        --bg-grad-2: #1e293b;
+        --primary: #3b82f6;
+        --primary-hover: #2563eb;
+        --text-light: #f8fafc;
+        --text-muted: #cbd5e1;
+        --user-bubble: #3b82f6;
+        --ai-bubble: rgba(255, 255, 255, 0.1);
+        --danger: #ef4444;
+        --glass-bg: rgba(15, 23, 42, 0.6);
+        --glass-border: rgba(255, 255, 255, 0.1);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Inter", sans-serif;
+      }
+
+      body {
+        background: linear-gradient(135deg, var(--bg-grad-1), var(--bg-grad-2));
+        color: var(--text-light);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .header {
+        width: 100%;
+        padding: 1.5rem;
+        text-align: center;
+        background: var(--glass-bg);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--glass-border);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+
+      .header h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        background: linear-gradient(90deg, #60a5fa, #a78bfa);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      .chat-container {
+        flex: 1;
+        width: 100%;
+        max-width: 800px;
+        padding: 2rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        overflow-y: auto;
+        scroll-behavior: smooth;
+      }
+
+      .message {
+        max-width: 80%;
+        padding: 1rem 1.25rem;
+        border-radius: 1rem;
+        line-height: 1.5;
+        animation: fadeIn 0.3s ease-out;
+        position: relative;
+        word-wrap: break-word;
+      }
+
+      .message.user {
+        align-self: flex-end;
+        background: var(--user-bubble);
+        border-bottom-right-radius: 0.25rem;
+        box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+      }
+
+      .message.ai {
+        align-self: flex-start;
+        background: var(--ai-bubble);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+        border-bottom-left-radius: 0.25rem;
+      }
+
+      /* Processing animation */
+      .processing {
+        display: none;
+        align-self: flex-start;
+        background: var(--ai-bubble);
+        padding: 1rem 1.5rem;
+        border-radius: 1rem;
+        border-bottom-left-radius: 0.25rem;
+        align-items: center;
+        gap: 0.5rem;
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        background-color: var(--text-muted);
+        border-radius: 50%;
+        animation: bounce 1.4s infinite ease-in-out both;
+      }
+
+      .dot:nth-child(1) {
+        animation-delay: -0.32s;
+      }
+
+      .dot:nth-child(2) {
+        animation-delay: -0.16s;
+      }
+
+      .controls-wrapper {
+        width: 100%;
+        background: var(--glass-bg);
+        backdrop-filter: blur(15px);
+        -webkit-backdrop-filter: blur(15px);
+        border-top: 1px solid var(--glass-border);
+        padding: 1.5rem 1rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5rem;
+        padding-bottom: env(safe-area-inset-bottom, 1.5rem);
+      }
+
+      .mic-wrapper {
+        position: relative;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .mic-btn {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), #8b5cf6);
+        border: none;
+        color: white;
+        font-size: 2rem;
+        cursor: pointer;
+        z-index: 2;
+        box-shadow: 0 10px 25px rgba(59, 130, 246, 0.5);
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        outline: none;
+      }
+
+      .mic-btn:hover {
+        transform: scale(1.05);
+        box-shadow: 0 12px 30px rgba(59, 130, 246, 0.6);
+      }
+
+      .mic-pulse {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: var(--primary);
+        z-index: 1;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .listening .mic-pulse {
+        animation: pulse 1.5s infinite running;
+      }
+
+      .status-text {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        height: 20px;
+        transition: color 0.3s;
+        text-align: center;
+      }
+
+      .action-buttons {
+        display: flex;
+        gap: 1rem;
+        width: 100%;
+        max-width: 600px;
+        justify-content: center;
+      }
+
+      .btn {
+        padding: 0.75rem 1.5rem;
+        border-radius: 0.5rem;
+        border: none;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all 0.2s;
+        flex: 1;
+        max-width: 200px;
+      }
+
+      .btn-start {
+        background-color: var(--primary);
+        color: white;
+      }
+
+      .btn-start:hover {
+        background-color: var(--primary-hover);
+      }
+
+      .btn-stop {
+        background-color: transparent;
+        color: var(--text-light);
+        border: 1px solid var(--glass-border);
+      }
+
+      .btn-stop:hover {
+        background-color: rgba(255, 255, 255, 0.05);
+      }
+
+      .btn-clear {
+        background-color: transparent;
+        color: var(--danger);
+        border: 1px solid rgba(239, 68, 68, 0.4);
+      }
+
+      .btn-clear:hover {
+        background-color: rgba(239, 68, 68, 0.15);
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes bounce {
+        0%,
+        80%,
+        100% {
+          transform: scale(0);
+        }
+
+        40% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+          opacity: 0.8;
+        }
+
+        100% {
+          transform: scale(2.5);
+          opacity: 0;
+        }
+      }
+
+      /* Custom scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 4px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(255, 255, 255, 0.3);
+      }
+
+      /* Media Queries */
+      @media (max-width: 1024px) {
+        .chat-container {
+          max-width: 90%;
+        }
+      }
+
+      @media (max-width: 768px) {
+        .header h1 {
+          font-size: 1.35rem;
+        }
+
+        .message {
+          max-width: 85%;
+          font-size: 0.95rem;
+        }
+
+        .mic-btn {
+          width: 70px;
+          height: 70px;
+          font-size: 1.5rem;
+        }
+
+        .btn {
+          font-size: 0.9rem;
+          padding: 0.7rem 1rem;
+        }
+
+        .action-buttons {
+          flex-wrap: wrap;
+        }
+
+        .btn {
+          flex: 1 1 45%;
+          max-width: none;
+        }
+      }
+
+      @media (max-width: 480px) {
+        .header {
+          padding: 1rem;
+        }
+
+        .header h1 {
+          font-size: 1.2rem;
+        }
+
+        .message {
+          max-width: 95%;
+          padding: 0.875rem 1rem;
+        }
+
+        .action-buttons {
+          flex-direction: column;
+          width: 100%;
+        }
+
+        .btn {
+          flex: 1 1 100%;
+          max-width: 100%;
+          padding: 0.875rem;
+        }
+
+        .chat-container {
+          padding: 1rem 0.5rem;
+        }
+
+        .mic-btn {
+          width: 65px;
+          height: 65px;
+          font-size: 1.4rem;
+        }
+
+        .controls-wrapper {
+          gap: 1rem;
+          padding: 1rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header class="header">
+      <h1>Voice Doubt Solver AI</h1>
+    </header>
+
+    <div class="chat-container" id="chatContainer">
+      <div class="message ai">
+        Hello! I am your AI Doubt Solver. Click the microphone or "Start
+        Listening" button and ask me anything.
+      </div>
+      <div class="processing" id="processingStatus">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+    </div>
+
+    <div class="controls-wrapper">
+      <div class="status-text" id="statusText">Ready</div>
+
+      <div class="mic-wrapper" id="micWrapper">
+        <div class="mic-pulse"></div>
+        <button class="mic-btn" id="micBtn" aria-label="Microphone">🎤</button>
+      </div>
+
+      <div class="action-buttons">
+        <button class="btn btn-start" id="startBtn">Start Listening</button>
+        <button class="btn btn-stop" id="stopBtn">Stop Listening</button>
+        <button class="btn btn-clear" id="clearBtn">Clear Chat</button>
+      </div>
+    </div>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const chatContainer = document.getElementById("chatContainer");
+        const processingStatus = document.getElementById("processingStatus");
+        const statusText = document.getElementById("statusText");
+        const micBtn = document.getElementById("micBtn");
+        const micWrapper = document.getElementById("micWrapper");
+        const startBtn = document.getElementById("startBtn");
+        const stopBtn = document.getElementById("stopBtn");
+        const clearBtn = document.getElementById("clearBtn");
+
+        // APIs
+        const SpeechRecognition =
+          window.SpeechRecognition || window.webkitSpeechRecognition;
+        const synth = window.speechSynthesis;
+
+        if (!SpeechRecognition) {
+          statusText.textContent =
+            "Error: Speech Recognition not supported in this browser.";
+          statusText.style.color = "var(--danger)";
+          micBtn.disabled = true;
+          startBtn.disabled = true;
+          addMessage(
+            "I'm sorry, but your browser does not support the Web Speech API. Please try using a modern browser like Google Chrome.",
+            "ai",
+          );
+          return;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        let isListening = false;
+        let currentUtterance = null;
+
+        // Expanded In-Depth Educational Knowledge Base
+        const knowledgeBase = [
+          // Greetings & Intro
+          {
+            keywords: ["hello", "hi", "hey", "greetings"],
+            response: "Hello there! How can I help clear your doubts today?",
+          },
+          {
+            keywords: ["who are you", "what are you", "your name"],
+            response:
+              "I am 'Voice Doubt Solver AI', a responsive web assistant. I'm here to provide in-depth answers to your questions on programming, physics, astronomy, history, biology, chemistry, geography, and mathematics!",
+          },
+
+          // Programming (Java, HTML, CSS, JS)
+          {
+            keywords: ["java", "object oriented", "class", "jvm"],
+            response:
+              "Java is a high-level, class-based, object-oriented programming language designed to have as few implementation dependencies as possible. Its core principle is 'write once, run anywhere', achieved by compiling Java code into bytecode that runs on the Java Virtual Machine (JVM). Key concepts include encapsulation, inheritance, and polymorphism.",
+          },
+          {
+            keywords: ["html", "tags", "structure", "dom", "hypertext"],
+            response:
+              "HTML, or HyperText Markup Language, is the standard markup language for documents designed to be displayed in a web browser. It uses a system of tags (like <div>, <h1>, <p>) to define the structure and semantic meaning of web content. The browser reads these tags to construct the Document Object Model (DOM), which represents the webpage structure as a tree.",
+          },
+          {
+            keywords: [
+              "css",
+              "style",
+              "color",
+              "responsive",
+              "flexbox",
+              "grid",
+            ],
+            response:
+              "CSS, or Cascading Style Sheets, dictates the visual presentation of an HTML document. It controls layout, colors, typography, and responsiveness. Advanced spatial systems like CSS Flexbox allow for one-dimensional layouts (rows or columns), while CSS Grid enables complex two-dimensional layout controls. Media queries allow CSS to adapt styles based on screen sizes.",
+          },
+          {
+            keywords: [
+              "javascript",
+              "js",
+              "code",
+              "interactive",
+              "es6",
+              "async",
+              "promise",
+            ],
+            response:
+              "JavaScript is a versatile, high-level programming language that conforms to the ECMAScript specification. It allows for complex features on web pages, such as dynamic updates, interactive maps, and animations. Modern JS features asynchronous programming using Promises and async/await syntax, enabling non-blocking operations like fetching data from APIs without freezing the user interface.",
+          },
+
+          // Physics & Astronomy
+          {
+            keywords: ["newton", "laws", "motion", "inertia", "force"],
+            response:
+              "Isaac Newton formulated three fundamental laws of classical mechanics. First: Inertia, meaning an object will remain at rest or in uniform motion unless acted upon by an external force. Second: The rate of change of momentum is proportional to the applied force (F=ma). Third: For every action, there is an equal and opposite reaction.",
+          },
+          {
+            keywords: [
+              "gravity",
+              "gravitation",
+              "relativity",
+              "mass",
+              "spacetime",
+            ],
+            response:
+              "In classical physics, gravity is an attractive force between masses. However, Albert Einstein's General Theory of Relativity describes gravity not as a conventional force, but as the curvature of spacetime caused by mass and energy. Massive objects like planets and stars curve the fabric of spacetime, dictating how other objects move around them.",
+          },
+          {
+            keywords: [
+              "quantum",
+              "mechanics",
+              "physics",
+              "superposition",
+              "entanglement",
+            ],
+            response:
+              "Quantum mechanics is the fundamental theory of physics depicting matter and energy at the atomic and subatomic level. It differs radically from classical physics. Key principles include wave-particle duality (particles exhibiting wave-like properties), superposition (existing in multiple states simultaneously until measured), and quantum entanglement (particles interacting such that their states are inexorably linked, regardless of distance).",
+          },
+          {
+            keywords: [
+              "space",
+              "universe",
+              "black hole",
+              "astronomy",
+              "event horizon",
+              "singularity",
+            ],
+            response:
+              "A black hole is an infinitely dense region of spacetime containing a gravitational singularity, where the gravitational pull is so immense that not even light can escape. The boundary surrounding a black hole beyond which nothing can escape is called the event horizon. They typically form from the remnants of massive stars that have collapsed under their own gravity after a supernova explosion.",
+          },
+          {
+            keywords: ["thermodynamics", "heat", "energy", "entropy"],
+            response:
+              "Thermodynamics is the study of heat, work, and energy. The First Law (conservation of energy) states energy cannot be created or destroyed. The Second Law introduces 'entropy', a measure of disorder; it dictates that the total entropy of an isolated system always increases over time, explaining why heat flows from hot to cold, and why perpetual motion machines are impossible.",
+          },
+
+          // History
+          {
+            keywords: [
+              "world war 1",
+              "ww1",
+              "wwi",
+              "first world war",
+              "archduke",
+              "trench",
+            ],
+            response:
+              "World War I (1914-1918) was a watershed global conflict fought primarily in Europe. Triggered by the assassination of Archduke Franz Ferdinand, it pitted the Allied Powers (Britain, France, Russia, USA) against the Central Powers (Germany, Austria-Hungary, Ottoman Empire). The war is infamous for exhaustive trench warfare, the introduction of chemical weapons and tanks, and resulted in the fall of four empires.",
+          },
+          {
+            keywords: [
+              "world war 2",
+              "ww2",
+              "wwii",
+              "second world war",
+              "axis",
+              "allies",
+              "holocaust",
+            ],
+            response:
+              "World War II (1939-1945) was the deadliest conflict in human history. It opposed the Allies (US, Soviet Union, UK, China) against the Axis powers (Germany, Japan, Italy). Major elements included the Nazi Holocaust, the extensive use of air power, and the first and only use of nuclear weapons in combat. The geopolitical aftermath directly triggered the Cold War.",
+          },
+          {
+            keywords: ["roman", "empire", "rome", "caesar", "republic"],
+            response:
+              "The Roman Empire was the most extensive political and social structure in Western civilization. Transitioning from the Roman Republic after Julius Caesar's assassination and Augustus taking power, it was characterized by immense territorial reach spanning Europe, North Africa, and the Middle East, leaving an indelible legacy on modern law, politics, engineering, and language.",
+          },
+          {
+            keywords: [
+              "industrial revolution",
+              "industry",
+              "steam",
+              "factory",
+              "coal",
+            ],
+            response:
+              "The Industrial Revolution (approx. 1760-1840) marked a pivotal transition from agrarian, hand-crafted economies to machine-driven manufacturing. Beginning in Great Britain, it was fueled by coal and the steam engine, leading to mechanized textile production, the development of railways, and profound socioeconomic shifts including massive urbanization and the rise of the factory system.",
+          },
+
+          // Biology & Chemistry
+          {
+            keywords: [
+              "dna",
+              "genetics",
+              "gene",
+              "chromosome",
+              "nucleotide",
+              "rna",
+            ],
+            response:
+              "Deoxyribonucleic acid (DNA) is the fundamental molecule encoding genetic instructions for all living organisms. It forms a double helix composed of two complementary strands of nucleotides (Adenine, Thymine, Cytosine, Guanine). Genes are specific sequences of DNA that dictate cellular functions, often by translating genetic information through RNA to synthesize specific proteins.",
+          },
+          {
+            keywords: [
+              "cell",
+              "mitochondria",
+              "nucleus",
+              "eukaryotic",
+              "prokaryotic",
+            ],
+            response:
+              "The cell is life's basic structural unit. Organisms can be prokaryotic (lacking a nucleus, like bacteria) or eukaryotic (containing membrane-bound organelles). In eukaryotic cells, the nucleus acts as the control center containing DNA, while mitochondria are the 'powerhouses', executing cellular respiration to convert nutrients into usable energy (ATP).",
+          },
+          {
+            keywords: [
+              "photosynthesis",
+              "plant",
+              "sunlight",
+              "chloroplast",
+              "chlorophyll",
+            ],
+            response:
+              "Photosynthesis is the biochemical process whereby plants, algae, and some bacteria convert light energy into chemical energy. Taking place in the chloroplasts using the pigment chlorophyll, organisms capture sunlight to synthesize glucose from carbon dioxide and water, releasing vital oxygen as a byproduct.",
+          },
+          {
+            keywords: [
+              "atom",
+              "molecule",
+              "electron",
+              "proton",
+              "neutron",
+              "isotope",
+            ],
+            response:
+              "An atom is the smallest constituent unit of ordinary matter. The dense central nucleus contains positively charged protons and neutral neutrons, which constitute almost all of the atom's mass. This nucleus is orbited by a cloud of negatively charged electrons. Elements are defined by the number of protons they have, while isotopes are variations with differing neutron counts.",
+          },
+          {
+            keywords: [
+              "periodic table",
+              "element",
+              "chemistry",
+              "mendeleev",
+              "valance",
+            ],
+            response:
+              "The periodic table, initially formulated by Dmitri Mendeleev, organized all known chemical elements by their atomic number (number of protons), electron configuration, and recurring chemical properties. Elements in the same column (group) generally exhibit similar valance electron configurations, dictating how they will chemically bond with other elements.",
+          },
+
+          // Geography & Earth Science
+          {
+            keywords: [
+              "earthquake",
+              "tectonic",
+              "seismic",
+              "fault",
+              "lithosphere",
+              "mantle",
+            ],
+            response:
+              "Earthquakes are sudden manifestations of kinetic energy originating from the Earth's lithosphere, generating seismic waves. They are predominantly caused by the immense friction and sudden slippage of tectonic plates—massive slabs of rock floating over the semi-fluid mantle—interacting at fault lines.",
+          },
+          {
+            keywords: [
+              "volcano",
+              "magma",
+              "lava",
+              "eruption",
+              "mantle",
+              "crust",
+            ],
+            response:
+              "A volcano is a geological rupture in the planetary crust. High pressure deep within the Earth causes molten rock (magma) in the mantle to rise to the surface. When it breaches the exterior, it is expelled as lava, along with volcanic ash and gases. Volcanic activity plays a crucial role in creating new landmasses and altering planetary climates.",
+          },
+          {
+            keywords: [
+              "climate",
+              "weather",
+              "global warming",
+              "greenhouse",
+              "carbon cycle",
+            ],
+            response:
+              "Climate refers to long-term atmospheric patterns, whereas weather is short-term. Global warming is the ongoing, unnatural acceleration of average global temperatures, primarily driven by the 'greenhouse effect'. Human activities, such as burning fossil fuels, release vast amounts of Carbon Dioxide into the atmosphere, trapping solar radiation and disrupting the natural carbon cycle.",
+          },
+
+          // Mathematics
+          {
+            keywords: [
+              "calculus",
+              "derivative",
+              "integral",
+              "newton",
+              "leibniz",
+              "rate of change",
+            ],
+            response:
+              "Calculus, independently developed by Isaac Newton and Gottfried Wilhelm Leibniz, is the mathematical study of continuous change. Differential calculus focuses on the concept of the derivative—measuring instantaneous rates of change and slopes of curves. Integral calculus focuses on the accumulation of quantities and the area under and between curves, with both concepts connected by the Fundamental Theorem of Calculus.",
+          },
+          {
+            keywords: ["algebra", "equation", "variable", "polynomial"],
+            response:
+              "Algebra is a foundational branch of mathematics that substitutes traditional numbers with letters (variables) to formulate abstract equations and formulas. It allows us to calculate unknown quantities, solve complex polynomials, and represent real-world relationships through defined mathematical structures and functions.",
+          },
+          {
+            keywords: ["geometry", "topology", "euclidean", "shape", "theorem"],
+            response:
+              "Geometry explores the properties, dimensions, and relationships of points, lines, surfaces, and solids. Classical Euclidean geometry focuses on flat planes and rigid figures operating under standard axioms, like the Pythagorean theorem. Modern branches, like topology, study properties that are preserved through deformations, twistings, and stretchings of objects.",
+          },
+          {
+            keywords: ["pi", "circle", "circumference", "irrational", "ratio"],
+            response:
+              "Pi (π) is an irrational mathematical constant representing the ratio of a circle's circumference to its diameter in a flat plane. Because it is irrational, its decimal representation never ends and never settles into a permanently repeating pattern. It is critical in formulas regarding geometry, trigonometry, and countless physical applications.",
+          },
+        ];
+
+        // UI Functions
+        function addMessage(text, sender) {
+          const msgDiv = document.createElement("div");
+          msgDiv.classList.add("message", sender);
+          msgDiv.textContent = text;
+
+          // Keep processing indicator at the bottom
+          chatContainer.insertBefore(msgDiv, processingStatus);
+          scrollToBottom();
+        }
+
+        function scrollToBottom() {
+          chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function setListeningState(state) {
+          isListening = state;
+          if (state) {
+            micWrapper.classList.add("listening");
+            statusText.textContent = "Listening to your doubt...";
+            statusText.style.color = "var(--text-light)";
+            micBtn.style.background =
+              "linear-gradient(135deg, #ef4444, #b91c1c)";
+          } else {
+            micWrapper.classList.remove("listening");
+            statusText.textContent = "Ready";
+            statusText.style.color = "var(--text-muted)";
+            micBtn.style.background =
+              "linear-gradient(135deg, var(--primary), #8b5cf6)";
+          }
+        }
+
+        // Logic Functions
+        function toggleListen() {
+          if (isListening) {
+            recognition.stop();
+          } else {
+            startListeningSafely();
+          }
+        }
+
+        function startListeningSafely() {
+          if (synth.speaking) synth.cancel();
+          try {
+            recognition.start();
+          } catch (e) {
+            console.error("Recognition error: ", e);
+          }
+        }
+
+        function generateResponse(text) {
+          const lowerText = text.toLowerCase();
+          let bestMatch =
+            "I'm not completely sure about that. Could you ask in a different way or specify an educational topic?";
+
+          for (const item of knowledgeBase) {
+            if (item.keywords.some((kw) => lowerText.includes(kw))) {
+              bestMatch = item.response;
+              break;
+            }
+          }
+          return bestMatch;
+        }
+
+        function processVoiceInput(text) {
+          addMessage(text, "user");
+          processingStatus.style.display = "flex";
+          scrollToBottom();
+
+          // Stop synth if it was speaking
+          if (synth.speaking) {
+            synth.cancel();
+          }
+
+          // Simulate AI processing delay
+          setTimeout(
+            () => {
+              processingStatus.style.display = "none";
+              const response = generateResponse(text);
+              addMessage(response, "ai");
+              speakText(response);
+            },
+            1000 + Math.random() * 800,
+          ); // 1-1.8s delay
+        }
+
+        function speakText(text) {
+          if (synth.speaking) {
+            synth.cancel();
+          }
+
+          currentUtterance = new SpeechSynthesisUtterance(text);
+
+          // Voice selection
+          const voices = synth.getVoices();
+          // Try to find a good English voice
+          const preferredVoice = voices.find(
+            (voice) =>
+              voice.name.includes("Google") ||
+              voice.lang === "en-US" ||
+              voice.lang === "en-GB",
+          );
+          if (preferredVoice) {
+            currentUtterance.voice = preferredVoice;
+          }
+
+          currentUtterance.rate = 1.0;
+          currentUtterance.pitch = 1.0;
+
+          currentUtterance.onstart = () => {
+            statusText.textContent = "Assistant is speaking...";
+            statusText.style.color = "var(--primary)";
+          };
+
+          currentUtterance.onend = () => {
+            if (!isListening) {
+              statusText.textContent = "Ready";
+              statusText.style.color = "var(--text-muted)";
+            }
+          };
+
+          currentUtterance.onerror = (e) => {
+            console.error("Speech synthesis error", e);
+            if (!isListening) {
+              statusText.textContent = "Ready";
+              statusText.style.color = "var(--text-muted)";
+            }
+          };
+
+          synth.speak(currentUtterance);
+        }
+
+        // Event Listeners
+        micBtn.addEventListener("click", toggleListen);
+        startBtn.addEventListener("click", () => {
+          if (!isListening) startListeningSafely();
+        });
+        stopBtn.addEventListener("click", () => {
+          if (isListening) recognition.stop();
+          if (synth.speaking) synth.cancel();
+          setListeningState(false);
+        });
+
+        clearBtn.addEventListener("click", () => {
+          const messages = chatContainer.querySelectorAll(
+            ".message:not(#processingStatus)",
+          );
+          // Keep the first welcome message
+          for (let i = 1; i < messages.length; i++) {
+            messages[i].remove();
+          }
+          if (synth.speaking) synth.cancel();
+          statusText.textContent = "Chat cleared. Ready.";
+          statusText.style.color = "var(--text-muted)";
+          scrollToBottom();
+        });
+
+        // Speech Recognition Events
+        recognition.onstart = () => {
+          setListeningState(true);
+        };
+
+        recognition.onend = () => {
+          // Ensure state resets if it stopped unexpectedly
+          if (isListening) {
+            setListeningState(false);
+          }
+        };
+
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          processVoiceInput(transcript);
+        };
+
+        recognition.onerror = (event) => {
+          setListeningState(false);
+          let errorMsg = "An error occurred.";
+
+          if (event.error === "no-speech") {
+            errorMsg = "I didn't hear anything. Please try speaking again.";
+          } else if (event.error === "audio-capture") {
+            errorMsg =
+              "No microphone was found. Ensure it is connected and allowed.";
+          } else if (event.error === "not-allowed") {
+            errorMsg =
+              "Microphone access was denied. Please allow permissions in your browser.";
+          } else if (event.error === "network") {
+            errorMsg =
+              "Network error. Speech recognition requires an internet connection.";
+          }
+
+          statusText.textContent = errorMsg;
+          statusText.style.color = "var(--danger)";
+
+          // Clear error message after 4 seconds
+          setTimeout(() => {
+            if (!isListening && statusText.textContent === errorMsg) {
+              statusText.textContent = "Ready";
+              statusText.style.color = "var(--text-muted)";
+            }
+          }, 4000);
+
+          // Friendly AI response for no speech
+          if (event.error === "no-speech") {
+            const friendlyError =
+              "I didn't quite catch that. Could you please repeat your doubt?";
+            addMessage(friendlyError, "ai");
+            speakText(friendlyError);
+          }
+        };
+
+        // Ensure voices are loaded (for Chrome/Safari)
+        if (speechSynthesis.onvoiceschanged !== undefined) {
+          speechSynthesis.onvoiceschanged = () => synth.getVoices();
+        }
+      });
+    </script>
+  </body>
+</html>
